@@ -109,6 +109,13 @@ export async function buildHandler(req: NextRequest, ctx: RequestContext) {
     if (!response.data) {
       throw badRequest("Tower did not return a transaction for this quote. Request a fresh quote.");
     }
+    // Tower has built MAINNET transactions for testnet quotes (2026-12): on the
+    // wrong chain the router silently does nothing, after the user has signed.
+    const built = response.data as { swap?: { chainId?: number | string } };
+    if (built.swap?.chainId !== undefined && Number(built.swap.chainId) !== ARC_CHAIN_ID) {
+      console.warn(`Tower built a chain ${built.swap.chainId} transaction for a ${ARC_CHAIN_ID} quote; refused.`);
+      throw badRequest(`Tower built this swap for a different network than ${ARC_CHAIN_NAME}. Nothing was sent.`);
+    }
     return jsonOk(response.data);
   } catch (err) {
     throw toSwapApiError(err);

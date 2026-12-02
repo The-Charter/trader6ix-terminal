@@ -68,13 +68,24 @@ export function useConnectWallet(redirectTo?: string): () => void {
   }, [session, redirectTo, router, login]);
 }
 
-/** Maps a Privy user onto the app's session shape (wallet preferred, else email). */
+/**
+ * Maps a Privy user onto the app's session shape.
+ *
+ * A user who connected a wallet (MetaMask…) trades from it. A Google user has
+ * only the Privy embedded wallet, which is NOT their trading wallet: they trade
+ * from a Circle wallet, so the session starts without one and `circle-wallet.ts`
+ * fills it in once Circle has it.
+ */
 export function privySessionFromUser(user: User): Session {
-  const wallet = user.wallet?.address;
-  const email = user.email?.address;
+  const external = user.linkedAccounts.find(
+    (account): account is Extract<typeof account, { type: "wallet" }> =>
+      account.type === "wallet" && account.walletClientType !== "privy"
+  );
+  const email = user.google?.email ?? user.email?.address;
   return {
     ...(email ? { email } : {}),
-    ...(wallet ? { wallet } : {}),
+    ...(external ? { wallet: external.address } : {}),
+    walletKind: external ? "external" : "circle",
     signedInAt: new Date().toISOString(),
     via: "privy",
   };

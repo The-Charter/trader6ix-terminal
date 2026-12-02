@@ -16,6 +16,12 @@ export type Session = {
   signedInAt: string;
   /** Which backend established this session. Mock is the local demo fallback. */
   via?: "privy" | "mock";
+  /**
+   * Which wallet `wallet` is: one the user connected (MetaMask…), or the Circle
+   * wallet a Google user trades from. A Circle session has no `wallet` until
+   * the one-time PIN setup has created it.
+   */
+  walletKind?: "external" | "circle";
   /** Local user id + role, set once the API has verified the Privy token. */
   userId?: string;
   role?: "user" | "admin";

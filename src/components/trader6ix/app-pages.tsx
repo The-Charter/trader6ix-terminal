@@ -44,6 +44,8 @@ import {
   useSession,
 } from "@/components/trader6ix/session";
 import { usePortfolioData } from "@/components/trader6ix/use-portfolio";
+import { sendWithCircle } from "@/components/trader6ix/circle-wallet";
+import { CircleWalletSetup } from "@/components/trader6ix/circle-wallet-setup";
 import { SwapHistoryCard } from "@/components/trader6ix/swap-history-card";
 import { TokenIcon } from "@/components/trader6ix/token-icons";
 import { toggleTheme, useTheme } from "@/components/trader6ix/theme";
@@ -991,6 +993,15 @@ export function PortfolioPage() {
     }
   };
 
+  if (!address && session?.walletKind === "circle") {
+    return (
+      <div className="app-page portfolio">
+        <AppBar />
+        <CircleWalletSetup />
+      </div>
+    );
+  }
+
   if (!address) {
     return (
       <div className="app-page portfolio">
@@ -1441,6 +1452,11 @@ export function SpotPage() {
     data: string;
     value?: string;
   }): Promise<string> => {
+    // A Google user's wallet is a Circle wallet: Circle signs, after the PIN.
+    if (session?.walletKind === "circle") {
+      return sendWithCircle(tx);
+    }
+
     const value = BigInt(tx.value ?? "0");
     const connected = wallets.find((w) => w.address?.toLowerCase() === address?.toLowerCase());
 
@@ -1697,6 +1713,15 @@ export function SpotPage() {
             : quote
               ? `Swap ${fromSym} for ${toSym}`
               : "No route available";
+
+  if (!address && session?.walletKind === "circle") {
+    return (
+      <div className="app-page spot">
+        <AppBar />
+        <CircleWalletSetup />
+      </div>
+    );
+  }
 
   return (
     <div className="app-page spot">

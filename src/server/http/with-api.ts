@@ -7,6 +7,7 @@ import type { RequestContext } from "./context";
 import { enforceRateLimit } from "./rate-limit";
 import { verifyPrivyAccessToken } from "@/server/auth/privy";
 import { resolveIdentity } from "@/server/users/service";
+import { CIRCLE_BLOCKCHAIN } from "@/server/circle/client";
 import type { AuthenticatedUser, Role } from "@/server/auth/types";
 import { reserveIdempotency, completeIdempotency, releaseIdempotency } from "@/server/idempotency/store";
 import { corsHeadersFor } from "./cors";
@@ -86,13 +87,22 @@ async function authenticate(req: NextRequest, requestId: string): Promise<Authen
     // Privy's current list is authoritative: a wallet the user has since
     // unlinked must stop granting access. The stored copy is only a fallback
     // for when Privy could not be asked this time.
-    const wallets = identity.wallets.length > 0 ? identity.wallets : record.wallets;
+    const privyWallets = identity.wallets.length > 0 ? identity.wallets : record.wallets;
+    // The Circle wallet is not in Privy's list, but the server created it under
+    // this user's own Circle account, so it is theirs. Only the one on the
+    // active network counts: Circle's testnet and mainnet are separate worlds.
+    const circleWallet =
+      record.circleWallet && record.circleWallet.blockchain === CIRCLE_BLOCKCHAIN
+        ? { id: record.circleWallet.id, address: record.circleWallet.address }
+        : null;
+    const wallets = circleWallet ? [...privyWallets, circleWallet.address] : privyWallets;
     return {
       id: record.id,
       did: record.did,
       wallet: identity.wallet ?? wallets[0] ?? null,
       wallets,
       role: record.role,
+      circleWallet,
     };
   } catch (err) {
     console.error(

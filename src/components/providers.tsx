@@ -51,8 +51,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <PrivyProvider
       appId={appId}
       config={{
-        // Wallet-only for now: social login comes later (Circle wallets under evaluation).
-        loginMethods: ["wallet"],
+        // Wallets (MetaMask…) or Google. A Google user trades from a Circle wallet
+        // (see circle-wallet.ts); the Privy embedded wallet created for them is
+        // never shown and is kept only as a future perps signer.
+        loginMethods: ["wallet", "google"],
         appearance: { theme: "dark", accentColor: "#22D3EE" },
         defaultChain: ARC_CHAIN,
         supportedChains: [ARC_CHAIN],

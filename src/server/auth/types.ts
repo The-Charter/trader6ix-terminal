@@ -14,4 +14,6 @@ export interface AuthenticatedUser {
   /** Every wallet the caller's Privy account links — drives ownership checks. */
   wallets: string[];
   role: Role;
+  /** The user's Circle wallet on the active network, when they have one. */
+  circleWallet: { id: string; address: string } | null;
 }

@@ -43,13 +43,20 @@ export function PrivySessionSync() {
   useEffect(() => {
     if (!ready) return;
     if (authenticated && user) {
-      const next = privySessionFromUser(user);
+      const mapped = privySessionFromUser(user);
       const current = readSession();
+      // Privy does not know a Google user's Circle wallet; keep the one
+      // circle-wallet.ts recorded instead of wiping it on every Privy update.
+      const next =
+        mapped.walletKind === "circle" && current?.via === "privy" && current.walletKind === "circle"
+          ? { ...mapped, ...(current.wallet ? { wallet: current.wallet } : {}) }
+          : mapped;
       if (
         !current ||
         current.via !== "privy" ||
         current.wallet !== next.wallet ||
-        current.email !== next.email
+        current.email !== next.email ||
+        current.walletKind !== next.walletKind
       ) {
         writeSession(next);
       }

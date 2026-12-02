@@ -10,7 +10,13 @@ interface UserRow {
   wallets: string[] | null;
   role: Role;
   created_at: Date;
+  circle_wallet_id: string | null;
+  circle_wallet_address: string | null;
+  circle_wallet_blockchain: string | null;
 }
+
+const USER_COLUMNS =
+  "id, privy_did, wallet, wallets, role, created_at, circle_wallet_id, circle_wallet_address, circle_wallet_blockchain";
 
 function mapUser(row: UserRow): UserRecord {
   return {
@@ -20,6 +26,10 @@ function mapUser(row: UserRow): UserRecord {
     wallets: row.wallets ?? [],
     role: row.role,
     createdAt: row.created_at.toISOString(),
+    circleWallet:
+      row.circle_wallet_id && row.circle_wallet_address && row.circle_wallet_blockchain
+        ? { id: row.circle_wallet_id, address: row.circle_wallet_address, blockchain: row.circle_wallet_blockchain }
+        : null,
   };
 }
 
@@ -39,18 +49,30 @@ export async function upsertByDid(did: string, wallet: string | null, wallets: s
                           then excluded.wallets
                           else users.wallets
                      end
-     returning id, privy_did, wallet, wallets, role, created_at`,
+     returning ${USER_COLUMNS}`,
     [did, wallet, wallets]
   );
   return mapUser(res.rows[0]);
 }
 
 export async function findById(id: string): Promise<UserRecord | null> {
-  const res = await query<UserRow>(
-    `select id, privy_did, wallet, wallets, role, created_at from users where id = $1 limit 1`,
-    [id]
-  );
+  const res = await query<UserRow>(`select ${USER_COLUMNS} from users where id = $1 limit 1`, [id]);
   return res.rows[0] ? mapUser(res.rows[0]) : null;
+}
+
+/** Records the Circle wallet the server created for this user. */
+export async function setCircleWallet(
+  id: string,
+  wallet: { id: string; address: string; blockchain: string }
+): Promise<void> {
+  await query(
+    `update users
+        set circle_wallet_id = $2,
+            circle_wallet_address = $3,
+            circle_wallet_blockchain = $4
+      where id = $1`,
+    [id, wallet.id, wallet.address, wallet.blockchain]
+  );
 }
 
 /** Records wallets verified from Privy, so later requests need no lookup. */

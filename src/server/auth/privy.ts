@@ -154,10 +154,33 @@ export class WalletLookupError extends Error {
   }
 }
 
+/**
+ * When Privy is unreachable, every request would otherwise wait the full timeout
+ * again. Remember the failure briefly; only cached (non-fresh) lookups honour it,
+ * so an ownership check that truly needs Privy still asks.
+ */
+const lookupFailedAt = new Map<string, number>();
+const FAILURE_BACKOFF_MS = 60 * 1000;
+
 export async function fetchLinkedWallets(did: string, options: { fresh?: boolean } = {}): Promise<string[]> {
   const cached = walletCache.get(did);
   if (!options.fresh && cached && Date.now() - cached.at < WALLET_CACHE_TTL_MS) return cached.wallets;
+  const failedAt = lookupFailedAt.get(did);
+  if (!options.fresh && failedAt && Date.now() - failedAt < FAILURE_BACKOFF_MS) {
+    throw new WalletLookupError("Privy user lookup skipped: it failed moments ago.");
+  }
+  try {
+    const wallets = await lookupLinkedWallets(did);
+    lookupFailedAt.delete(did);
+    return wallets;
+  } catch (err) {
+    if (lookupFailedAt.size > 500) lookupFailedAt.clear();
+    lookupFailedAt.set(did, Date.now());
+    throw err;
+  }
+}
 
+async function lookupLinkedWallets(did: string): Promise<string[]> {
   const secret = process.env.PRIVY_APP_SECRET;
   if (!secret || secret.trim() === "") {
     console.error(

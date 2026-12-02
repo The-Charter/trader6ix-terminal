@@ -2,6 +2,7 @@ import "server-only";
 import { ethers } from "ethers";
 import { ARC_RPC_URL, IS_ARC_MAINNET } from "@/lib/arc-network";
 import { ARC_BALANCE_TOKENS, ARC_TOKENS } from "@/lib/arc-tokens";
+import { unavailable } from "@/server/http/errors";
 
 /**
  * Arc data layer, read straight from the chain over JSON-RPC.
@@ -470,7 +471,7 @@ async function scanTransfers(wallet: string): Promise<TokenTransfer[]> {
   if (attempted > 0 && failed === attempted) {
     // Reporting an empty feed here would be indistinguishable from "this wallet
     // has no activity", which is a lie. Surface it instead.
-    throw new Error("Arc's public RPC is rate limiting history requests. Please retry shortly.");
+    throw unavailable("Arc's public RPC is rate limiting history requests. Please retry shortly.");
   }
 
   // Newest first, deduped (a self-transfer matches both directions).
@@ -569,7 +570,7 @@ export async function getTransferHistoryPage(
 
     if (results.some((result) => result.failed)) {
       if (!scannedAny) {
-        throw new Error("Arc's RPC is rate limiting history requests. Please retry shortly.");
+        throw unavailable("Arc's RPC is rate limiting history requests. Please retry shortly.");
       }
       break; // leave this window unscanned; the cursor resumes from it
     }

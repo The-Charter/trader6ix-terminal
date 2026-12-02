@@ -242,22 +242,28 @@ export function usePortfolioData(address: string | null) {
           return;
         }
 
+        // Balances are the page; history is a cheap-to-lose extra. Arc's public
+        // RPC rate limits history scans, and that must not blank the balances.
         if (!portfolioRes.ok) throw new Error(errorText(portfolioJson, "Failed to load portfolio"));
-        if (!activityRes.ok) throw new Error(errorText(activityJson, "Failed to load activity"));
-        if (!tradesRes.ok) throw new Error(errorText(tradesJson, "Failed to load trades"));
+        const prev = stateRef.current;
+        if (!activityRes.ok) console.warn("Activity unavailable:", errorText(activityJson, "request failed"));
+        if (!tradesRes.ok) console.warn("Trade history unavailable:", errorText(tradesJson, "request failed"));
 
         const portfolio = portfolioJson as PortfolioSnapshot;
-        const activity = activityJson as ActivityItem[];
-        const envelope = normalizeTrades(tradesJson);
+        const activity = activityRes.ok ? (activityJson as ActivityItem[]) : prev.activity;
 
         // A background refresh only re-reads the newest window. Merge it into
         // what is already loaded so trades the user paged back to do not vanish.
-        const prev = stateRef.current;
-        const trades = mergeTrades(prev.trades, envelope.trades);
-        const nextBefore =
-          prev.trades.length > 0 ? deeperCursor(prev.tradesNextBefore, envelope.nextBefore) : envelope.nextBefore;
-        const scannedBackTo =
-          prev.trades.length > 0 && prev.tradesScannedBackTo && envelope.scannedBackTo && prev.tradesScannedBackTo < envelope.scannedBackTo
+        const envelope = tradesRes.ok ? normalizeTrades(tradesJson) : null;
+        const trades = envelope ? mergeTrades(prev.trades, envelope.trades) : prev.trades;
+        const nextBefore = !envelope
+          ? prev.tradesNextBefore
+          : prev.trades.length > 0
+            ? deeperCursor(prev.tradesNextBefore, envelope.nextBefore)
+            : envelope.nextBefore;
+        const scannedBackTo = !envelope
+          ? prev.tradesScannedBackTo
+          : prev.trades.length > 0 && prev.tradesScannedBackTo && envelope.scannedBackTo && prev.tradesScannedBackTo < envelope.scannedBackTo
             ? prev.tradesScannedBackTo
             : envelope.scannedBackTo;
 
