@@ -1292,6 +1292,11 @@ export function PortfolioPage() {
 }
 
 /* ---------- SPOT ---------- */
+
+/** One-time allowance granted to the swap router, in USD of the token sold. */
+const APPROVAL_CAP_USD = 10_000;
+const APPROVE_INTERFACE = new ethers.Interface(["function approve(address spender, uint256 amount)"]);
+
 interface SpotToken {
   symbol: string;
   address: string;
@@ -1334,6 +1339,8 @@ export function SpotPage() {
   const [quote, setQuote] = useState<SpotQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [swapping, setSwapping] = useState(false);
+  /** Which signature a swap is waiting on, so a two-step first swap reads as intended. */
+  const [swapStep, setSwapStep] = useState<"approve" | "swap" | "swap-after-approve" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [completed, setCompleted] = useState<{
@@ -1436,6 +1443,32 @@ export function SpotPage() {
     setToSym(fromSym);
     setAmount("");
     setQuote(null);
+  };
+
+  /**
+   * Turns Tower's exact-amount approval into a one-time allowance worth about
+   * $10k of the token, so later swaps of it need one signature (one Circle PIN)
+   * instead of two. Only the amount changes; the token and spender must be the
+   * ones this swap uses, and anything unexpected keeps Tower's exact approval.
+   */
+  const cappedApproval = (
+    approval: { to: string; data: string; value?: string },
+    swapTarget: string,
+    token: SpotToken,
+    needed: bigint
+  ) => {
+    const price = priceOf(token.symbol);
+    if (!price || approval.to.toLowerCase() !== token.address.toLowerCase()) return approval;
+    let spender: string;
+    try {
+      [spender] = APPROVE_INTERFACE.decodeFunctionData("approve", approval.data);
+    } catch {
+      return approval;
+    }
+    if (spender.toLowerCase() !== swapTarget.toLowerCase()) return approval;
+    const cap = ethers.parseUnits((APPROVAL_CAP_USD / price).toFixed(token.decimals), token.decimals);
+    const amount = cap > needed ? cap : needed;
+    return { ...approval, data: APPROVE_INTERFACE.encodeFunctionData("approve", [spender, amount]) };
   };
 
   /**
@@ -1576,8 +1609,10 @@ export function SpotPage() {
       if (!build) throw new Error(lastError);
 
       if (build.approval) {
-        await sendTransaction(build.approval);
+        setSwapStep("approve");
+        await sendTransaction(cappedApproval(build.approval, build.swap.to, fromToken, BigInt(inputAmount)));
       }
+      setSwapStep(build.approval ? "swap-after-approve" : "swap");
       const hash = await sendTransaction(build.swap);
       setCompleted({
         fromSym,
@@ -1599,6 +1634,7 @@ export function SpotPage() {
       setError(swapErrorMessage(err));
     } finally {
       setSwapping(false);
+      setSwapStep(null);
     }
   };
 
@@ -1705,7 +1741,11 @@ export function SpotPage() {
     : insufficient
       ? `Insufficient ${fromSym} balance`
       : swapping
-        ? "Swapping…"
+        ? swapStep === "approve"
+          ? `Step 1 of 2: allow ${fromSym} (one-time)`
+          : swapStep === "swap-after-approve"
+            ? "Step 2 of 2: swapping…"
+            : "Swapping…"
         : !hasAmount
           ? "Enter an amount"
           : quoting
