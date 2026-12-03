@@ -11,6 +11,10 @@
   # Next 14 needs Node >= 18.17. Pinned so a Netlify default change cannot break
   # the build silently.
   NODE_VERSION = "26"
+  # Circle user-controlled wallets, MAINNET app (Console -> Mainnet -> Wallets ->
+  # User controlled -> Configurator). Public by design: the browser SDK sends it.
+  # The matching LIVE API key is secret and lives only on the API host (Render).
+  NEXT_PUBLIC_CIRCLE_APP_ID = "1fe163f0-92a2-592c-a265-fba15f7e5618"
 
 # The Next.js Runtime is auto-detected for Next projects; the publish directory
 # is managed by it and must not be overridden.
