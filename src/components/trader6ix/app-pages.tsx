@@ -1014,7 +1014,14 @@ export function PortfolioPage() {
           <div className="pf-hero-main">
             <p className="pf-label">Wallet Value</p>
             <h1 className="pf-value">
-              {hidden ? <span className="pf-masked">••••••••</span> : <>${formatUsd(totalUsd)}</>}
+              {hidden ? (
+                <span className="pf-masked">••••••••</span>
+              ) : portfolio ? (
+                <>${formatUsd(totalUsd)}</>
+              ) : (
+                // Nothing read yet: a dash, never a $0.00 that looks like a real balance.
+                <span className="pf-masked">$—</span>
+              )}
             </h1>
             <div className="pf-identity">
               <span className="pf-addr" title={address}>

@@ -93,8 +93,12 @@ const CACHE_PREFIX = "trader6ix:portfolio:";
 const FRESH_MS = 60_000;
 /** Background sync cadence while the tab is visible. */
 const POLL_MS = 60_000;
-/** Beyond this, a cache is too old to show without fetching first. */
-const MAX_CACHE_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * How long a last-known balance stays worth showing. It is always labelled with
+ * its age ("Updated 3d ago") and refreshed in the background, so an old figure
+ * beats a blank screen or a $0.00 that looks real.
+ */
+const MAX_CACHE_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 interface CachedPayload {
   at: number;
@@ -280,8 +284,12 @@ export function usePortfolioData(address: string | null) {
         if (!mounted.current) return;
         const message = err instanceof Error ? err.message : "Failed to load portfolio";
         // Keep whatever is already on screen: stale-but-labelled beats blank.
+        // With a last-known balance showing, a failed refresh is a note, not a
+        // raw server error; the next background sync usually recovers.
         setState((prev) =>
-          prev.portfolio ? { ...prev, loading: false, error: message } : { ...EMPTY, error: message }
+          prev.portfolio
+            ? { ...prev, loading: false, error: "Couldn't refresh just now. Showing your last known balances." }
+            : { ...EMPTY, error: message }
         );
       }
     },
